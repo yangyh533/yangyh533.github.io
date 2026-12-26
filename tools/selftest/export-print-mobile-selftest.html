@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>导出 / 打印 / 移动端 自动验收</title>
+<style>body{font:13px/1.6 monospace;margin:12px}#report{white-space:pre-wrap}</style></head>
+<body>
+<pre id="report">running…</pre>
+<script>
+(async function () {
+  const out = [];
+  window.__out = out;
+  const ok = (cond, msg) => out.push((cond ? 'PASS  ' : 'FAIL  ') + msg);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const txt = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+
+  async function makeFrame(src, width, height) {
+    const fr = document.createElement('iframe');
+    fr.style.cssText = 'width:' + width + 'px;height:' + height + 'px;border:1px solid #ccc;display:block';
+    const p = new Promise(r => fr.addEventListener('load', r, { once: true }));
+    fr.src = src;
+    document.body.appendChild(fr);
+    await p; await wait(150);
+    return fr;
+  }
+  function driveQuery(w, d) {
+    const pick = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+    pick(d.getElementById('device-select'), 'transformer');
+    pick(d.getElementById('voltage-select'), '110kV');
+    pick(d.querySelector('[data-cond-select="insulation"]'), 'oil');
+    pick(d.querySelector('[data-cond-select="capacity"]'), 's');
+  }
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else { q = false; } }
+        else { cell += c; }
+      } else if (c === '"') { q = true; }
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\r') { /* skip */ }
+      else if (c === '\n') { row.push(cell); cell = ''; rows.push(row); row = []; }
+      else { cell += c; }
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  /* ───── A. 导出 CSV ───── */
+  const frA = await makeFrame('/query.html', 1100, 700);
+  const wA = frA.contentWindow, dA = frA.contentDocument;
+  driveQuery(wA, dA);
+  await wait(300);
+  const nCards = dA.querySelectorAll('#results-body .test-card').length;
+
+  const cap = {};
+  Object.defineProperty(wA.URL, 'createObjectURL', { configurable: true, value: b => { cap.blob = b; return 'blob:captured'; } });
+  Object.defineProperty(wA.URL, 'revokeObjectURL', { configurable: true, value: () => {} });
+  wA.HTMLAnchorElement.prototype.click = function () { cap.name = this.download; cap.href = this.href; };
+
+  dA.getElementById('export-btn').click();
+  await wait(120);
+  ok(!!cap.blob, '导出按钮触发了 Blob 下载');
+  const bytes = cap.blob ? new Uint8Array(await cap.blob.arrayBuffer()) : new Uint8Array();
+  ok(bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF, 'CSV 带 UTF-8 BOM（字节 EF BB BF）');
+  const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+  const rows = parseCsv(text.slice(1));
+  ok(rows.length === nCards + 1, 'CSV 行数 = 卡片数 + 表头：' + rows.length + ' / 卡片 ' + nCards);
+  ok(rows[0].join('|') === '序号|试验项目名称|类型|依据标准|依据条款号|条文摘要|试验周期|试验方法|判断标准要点|子系统', 'CSV 表头 10 列顺序：' + rows[0].join('|'));
+  ok(rows.every(r => r.length === 10), 'CSV 每行恰好 10 列');
+  ok(rows.slice(1).every((r, i) => Number(r[0]) === i + 1), 'CSV 序号连续');
+  ok(rows.slice(1).every(r => r[2] === '交接试验' || r[2] === '预防性试验'), 'CSV 类型列只有两种取值');
+  ok(rows.slice(1).filter(r => r[2] === '交接试验').every(r => r[6] === ''), 'CSV 交接条目「试验周期」列为空');
+  ok(rows.slice(1).filter(r => r[2] === '预防性试验').every(r => r[6] !== ''), 'CSV 预防条目「试验周期」列非空');
+  ok(rows.slice(1).every(r => r[5] && r[7] && r[8]), 'CSV 条文摘要/试验方法/判断标准列非空');
+  ok(/^变压器_110kV_\d{8}-\d{4}\.csv$/.test(cap.name || ''), 'CSV 文件名规则：' + cap.name);
+  ok(txt(dA.getElementById('toast')).includes('已导出'), '导出后有轻量提示：' + txt(dA.getElementById('toast')));
+  ok(!txt(dA.getElementById('results-body')).includes('数据加载失败'), '导出未触发异常路径');
+
+  // 筛选后导出：只含预防条目
+  const rd = dA.querySelector('input[name="filter"][value="preventive"]'); rd.checked = true;
+  rd.dispatchEvent(new wA.Event('change', { bubbles: true }));
+  await wait(120);
+  cap.blob = null; cap.name = '';
+  dA.getElementById('export-btn').click();
+  await wait(120);
+  const rows2 = parseCsv((await cap.blob.text()).slice(1));
+  ok(rows2.slice(1).length === rows.slice(1).filter(r => r[2] === '预防性试验').length, '筛选后导出只含当前可见条目：' + (rows2.length - 1) + ' 行');
+  ok(rows2.slice(1).every(r => r[2] === '预防性试验'), '筛选后导出全部为预防性试验');
+
+  /* ───── B. 打印样式模拟（把 @media print 的规则提升为 screen 后检查） ───── */
+  const cssText = await (await fetch('/assets/css/style.css')).text();
+  function unwrapPrintMedia(css) {
+    const idx = css.indexOf('@media print');
+    if (idx === -1) { return css; }
+    let i = css.indexOf('{', idx), depth = 0, end = -1;
+    for (let j = i; j < css.length; j++) {
+      if (css[j] === '{') { depth++; }
+      else if (css[j] === '}') { depth--; if (depth === 0) { end = j; break; } }
+    }
+    const inner = css.slice(i + 1, end);
+    return css.slice(0, idx) + inner + css.slice(end + 1);
+  }
+  const printCss = unwrapPrintMedia(cssText);
+  ok(printCss.length > 0 && printCss.indexOf('@media print') === -1, '打印样式块已提取用于模拟');
+
+  const frB = await makeFrame('/query.html', 900, 1200);
+  const wB = frB.contentWindow, dB = frB.contentDocument;
+  driveQuery(wB, dB);
+  await wait(300);
+  dB.querySelectorAll('.clause-toggle')[0].click();          // 展开一条以便看打印是否也展开其余
+  dB.querySelector('link[rel="stylesheet"]').disabled = true;
+  const st = dB.createElement('style'); st.textContent = printCss; dB.head.appendChild(st);
+  await wait(150);
+  const disp = sel => { const el = dB.querySelector(sel); return el ? wB.getComputedStyle(el).display : 'MISSING'; };
+  ok(disp('.site-header') === 'none', '打印：顶部导航隐藏');
+  ok(disp('.site-footer') === 'none', '打印：页脚隐藏');
+  ok(disp('.form-card') === 'none', '打印：表单隐藏');
+  ok(disp('.results-head') === 'none', '打印：计数/筛选/分组/操作按钮隐藏');
+  ok(disp('.example-notice') === 'none', '打印：示例提示条隐藏（改为打印页头声明）');
+  ok(disp('.toast') === 'none', '打印：toast 隐藏');
+  ok(disp('.print-head') !== 'none' && disp('.print-head') !== 'MISSING', '打印：页头可见');
+  ok(disp('.print-foot') !== 'none' && disp('.print-foot') !== 'MISSING', '打印：页脚可见');
+  ok(disp('.test-card') !== 'none', '打印：结果卡片可见');
+  ok(disp('.clause-panel') === 'block', '打印：条文摘要全部展开（含默认收起的）');
+  ok(disp('.clause-toggle__caret') === 'none', '打印：隐藏展开/收起箭头');
+  const hiddenPanels = Array.from(dB.querySelectorAll('.clause-panel')).filter(p => wB.getComputedStyle(p).display === 'none').length;
+  ok(hiddenPanels === 0, '打印：无被 hidden 属性藏住的条文摘要（' + hiddenPanels + ' 个）');
+  const cardCount = dB.querySelectorAll('.test-card').length;
+  ok(cardCount === nCards, '打印：卡片数与屏幕一致（' + cardCount + '）');
+  ok(txt(dB.querySelector('.print-head__cond')).includes('变压器 · 110kV · 油浸式 · 容量档位：≤6300kVA'), '打印页头条件：' + txt(dB.querySelector('.print-head__cond')));
+  ok(wB.getComputedStyle(dB.querySelector('.test-card')).breakInside === 'avoid', '打印：卡片禁止跨页断裂（break-inside: avoid）');
+  ok(wB.getComputedStyle(dB.getElementById('print-flag')).display !== 'none', '打印：示例占位声明可见');
+  const groupHeads = dB.querySelectorAll('#results-body .group-head').length;
+  ok(groupHeads === 2, '打印：分组标题随卡片一起保留（' + groupHeads + ' 组）');
+
+  /* ───── C. 移动端 375px：无横向滚动 ───── */
+  async function checkNarrow(src, setup) {
+    const fr = await makeFrame(src, 375, 900);
+    const w = fr.contentWindow, d = fr.contentDocument;
+    if (setup) { setup(w, d); await wait(320); }
+    const doc = d.documentElement;
+    ok(doc.scrollWidth <= 375 + 1, src + ' @375px 无横向滚动（scrollWidth=' + doc.scrollWidth + '）');
+    let worst = null;
+    d.querySelectorAll('body *').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.right > 375 + 1 && (!worst || r.right > worst.right)) { worst = { right: Math.round(r.right), cls: el.className || el.tagName }; }
+    });
+    ok(!worst, src + ' @375px 无元素越界' + (worst ? '（最右 ' + worst.right + 'px: ' + worst.cls + '）' : ''));
+    return fr;
+  }
+  await checkNarrow('/index.html');
+  await checkNarrow('/about.html');
+  await checkNarrow('/query.html', (w, d) => { driveQuery(w, d); });
+  const frM = await checkNarrow('/query.html', (w, d) => { driveQuery(w, d); });
+
+  const fails = out.filter(l => l.startsWith('FAIL')).length;
+  document.getElementById('report').textContent = out.join('\n') + '\n\n合计 ' + out.length + ' 项，失败 ' + fails + ' 项';
+})().catch(e => {
+  document.getElementById('report').textContent =
+    'HARNESS ERROR: ' + (e && e.stack || e) + '\n\n已执行到的结果：\n' + (window.__out || []).join('\n');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+---
+# 将 github-pages/ 目录发布到 gh-pages 分支，由 GitHub Pages 托管
+# 本项目是纯静态站点，没有 mkdocs 配置，也不需要任何构建步骤
+name: Deploy static site to gh-pages
+
+# 推送到 main 时自动发布；也可以在 Actions 页面手动触发
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# 允许内置 GITHUB_TOKEN 写仓库（推送 gh-pages 分支需要）
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    name: Publish github-pages folder
+    runs-on: ubuntu-latest
+    steps:
+      # 检出 main 分支内容
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 无构建：把 github-pages/ 整个目录推到 gh-pages 分支根目录
+      - name: Deploy to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./github-pages
+          publish_branch: gh-pages

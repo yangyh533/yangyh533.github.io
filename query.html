@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>查询 · 电气设备交接／预防性试验查询</title>
+<meta name="description" content="选择设备类型、电压等级与条件项，自动列出对应设备的交接试验与预防性试验项目、试验方法、判断标准与依据条款。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2317191c'/%3E%3Ctext x='16' y='23' font-size='19' font-family='sans-serif' font-weight='700' fill='%23ffffff' text-anchor='middle'%3E%E8%AF%95%3C/text%3E%3Crect x='25' y='24' width='5' height='5' fill='%23a12b1a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true">试</span>
+      <span>
+        <span class="brand-text">交接／预防性试验查询</span>
+        <span class="brand-sub">GB 50150-2016 · DL/T 596-2021</span>
+      </span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a class="nav-link" href="index.html">首页</a>
+      <a class="nav-link" href="query.html" aria-current="page">查询</a>
+      <a class="nav-link" href="about.html">说明</a>
+    </nav>
+  </div>
+</header>
+
+<main class="site-main" id="main">
+  <div class="container">
+
+    <div class="page-head">
+      <h1 class="page-title">查询试验项目</h1>
+      <p class="page-sub">选择设备类型与参数，交接试验与预防性试验条目会自动列出；每条的试验方法、判断标准与依据条款都写在一起。</p>
+    </div>
+
+    <div class="example-notice no-print" data-example-notice>
+      <span class="example-notice__icon" aria-hidden="true">!</span>
+      <p>
+        <strong data-example-notice-text>当前数据为示例占位，正式条文待依据标准原文核对后录入</strong>。
+        下列条目的试验项目名称、条款号、条文摘要、试验周期、试验方法与判断标准均为示例文本，未取自标准原文。
+      </p>
+    </div>
+
+    <!-- 分栏：≥1024px 左条件栏 380px / 右结果栏（样式见 style.css §3 与 §15） -->
+    <div class="query-layout">
+
+    <!-- ① 参数区 -->
+    <section class="card form-card" id="form-card" aria-labelledby="form-title">
+      <h2 class="form-card__title" id="form-title">查询条件</h2>
+      <p class="form-card__sub">全部从预定义选项中选取，无需键入文字。选齐必填项后结果自动更新。</p>
+
+      <form id="query-form" novalidate>
+        <div class="field-grid" id="field-grid">
+
+          <div class="field" id="device-field">
+            <label class="field__label" for="device-select">设备类型 <span class="field__req" aria-hidden="true">*</span></label>
+            <select class="select" id="device-select" name="device_type" aria-required="true"></select>
+          </div>
+
+          <div class="field" id="voltage-field" hidden>
+            <label class="field__label" for="voltage-select">电压等级 <span class="field__req" aria-hidden="true">*</span></label>
+            <select class="select" id="voltage-select" name="voltage" aria-required="true"></select>
+            <p class="field__hint" id="voltage-hint" hidden></p>
+          </div>
+
+          <div class="field cond-fields" id="cond-fields"></div>
+
+        </div>
+
+        <div class="form-foot">
+          <p class="form-hint form-hint--none" id="missing-hint" role="status" aria-live="polite"></p>
+          <button type="button" class="btn btn--ghost" id="reset-btn">重置全部选择</button>
+        </div>
+      </form>
+
+      <!-- 报告抬头 / 签署栏（选填）：按 DL/T 5293-2013 与 SH/T 3543-2017 附录E 的报告表栏目设置 -->
+      <details class="report-fields no-print" id="report-fields">
+        <summary class="report-fields__summary">报告抬头与签署栏（选填 · 填入后出现在打印 / 导出的报告表里）</summary>
+        <p class="report-fields__hint">
+          栏目取自 DL/T 5293-2013 各报告表的「设备名称 / 1 设备参数 / 2 试验依据 / 试验环境 / 试验设备 / 试验人员 / 试验日期 / 测试结论 / 审核人员」
+          与 SH/T 3543-2017 附录E 各表的「工程名称 / 单位工程名称 / 铭牌 / 结论 / 试验人 / 审核人」；G501 记录首页（封面）另设「试验单位名称 / 试验负责人」。
+          全部留空时，打印件的报告表保留空白栏供手写填写。
+        </p>
+
+        <h3 class="report-fields__sub">表头字段</h3>
+        <div class="field-grid report-fields__grid">
+          <div class="field">
+            <label class="field__label" for="rf-project_name">工程名称</label>
+            <input class="input" type="text" id="rf-project_name" name="report_project_name" data-report-field="project_name" autocomplete="off" placeholder="如：××220kV变电站新建工程">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-unit_project">单位工程名称</label>
+            <input class="input" type="text" id="rf-unit_project" name="report_unit_project" data-report-field="unit_project" autocomplete="off" placeholder="如：主变压器安装工程">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-device_name">设备名称</label>
+            <input class="input" type="text" id="rf-device_name" name="report_device_name" data-report-field="device_name" autocomplete="off" placeholder="如：1号主变压器">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-model">型号 / 规格</label>
+            <input class="input" type="text" id="rf-model" name="report_model" data-report-field="model" autocomplete="off" placeholder="如：SZ11-50000/110">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-device_no">位号 / 盘号 / 编号</label>
+            <input class="input" type="text" id="rf-device_no" name="report_device_no" data-report-field="device_no" autocomplete="off" placeholder="位号、盘号或产品编号">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-test_date">试验日期</label>
+            <input class="input" type="text" id="rf-test_date" name="report_test_date" data-report-field="test_date" autocomplete="off" placeholder="如：2026-12-26">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-env_temp">环境温度（℃）</label>
+            <input class="input" type="text" id="rf-env_temp" name="report_env_temp" data-report-field="env_temp" autocomplete="off" placeholder="如：21">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-env_humidity">相对湿度（%）</label>
+            <input class="input" type="text" id="rf-env_humidity" name="report_env_humidity" data-report-field="env_humidity" autocomplete="off" placeholder="如：55">
+          </div>
+          <div class="field field--wide">
+            <label class="field__label" for="rf-test_basis">试验依据</label>
+            <input class="input" type="text" id="rf-test_basis" name="report_test_basis" data-report-field="test_basis" autocomplete="off" placeholder="试验采用标准、设计技术参数及合同要求">
+          </div>
+          <div class="field field--wide">
+            <label class="field__label" for="rf-instruments">试验仪器及仪表（名称、规格、编号）</label>
+            <input class="input" type="text" id="rf-instruments" name="report_instruments" data-report-field="instruments" autocomplete="off" placeholder="如：绝缘电阻表 ×××，2500V，编号 ××；仪表使用有效期 ××">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-unit_name">试验单位名称（试验专用章）</label>
+            <input class="input" type="text" id="rf-unit_name" name="report_unit_name" data-report-field="unit_name" autocomplete="off" placeholder="G501 记录首页（封面）">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-unit_leader">试验负责人</label>
+            <input class="input" type="text" id="rf-unit_leader" name="report_unit_leader" data-report-field="unit_leader" autocomplete="off" placeholder="G501 记录首页（封面）">
+          </div>
+        </div>
+
+        <h3 class="report-fields__sub">结论与签署栏</h3>
+        <div class="field-grid report-fields__grid">
+          <div class="field field--wide">
+            <label class="field__label" for="rf-conclusion">结论（合格与否及必要说明）</label>
+            <input class="input" type="text" id="rf-conclusion" name="report_conclusion" data-report-field="conclusion" autocomplete="off" placeholder="如：合格；或：不合格，原因……">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-tester">试验人</label>
+            <input class="input" type="text" id="rf-tester" name="report_tester" data-report-field="tester" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-tester_date">试验人日期</label>
+            <input class="input" type="text" id="rf-tester_date" name="report_tester_date" data-report-field="tester_date" autocomplete="off" placeholder="年 月 日">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-reviewer">审核人</label>
+            <input class="input" type="text" id="rf-reviewer" name="report_reviewer" data-report-field="reviewer" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-reviewer_date">审核人日期</label>
+            <input class="input" type="text" id="rf-reviewer_date" name="report_reviewer_date" data-report-field="reviewer_date" autocomplete="off" placeholder="年 月 日">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-approver">批准人</label>
+            <input class="input" type="text" id="rf-approver" name="report_approver" data-report-field="approver" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field__label" for="rf-approver_date">批准人日期</label>
+            <input class="input" type="text" id="rf-approver_date" name="report_approver_date" data-report-field="approver_date" autocomplete="off" placeholder="年 月 日">
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ② 结果区 ③ 操作区 -->
+    <section class="results" id="results" aria-labelledby="results-title">
+      <h2 class="visually-hidden" id="results-title">查询结果</h2>
+
+      <!-- 打印页头（仅打印时可见） -->
+      <div class="print-only">
+        <div class="print-head" id="print-head">
+          <p class="print-head__title">电气设备交接／预防性试验查询 · 查询结果</p>
+          <p class="print-head__cond" id="print-cond"></p>
+          <p class="print-head__meta" id="print-meta"></p>
+          <p class="print-head__flag" id="print-flag" hidden></p>
+        </div>
+      </div>
+
+      <!-- 报告表（仅打印时可见）：按 DL/T 5293-2013 报告表 / SH/T 3543-2017 附录E 记录表的栏目顺序排布 -->
+      <div class="print-only report-sheet" id="report-sheet">
+        <div class="report-head" id="report-head"></div>
+        <table class="report-table" id="report-table"></table>
+        <div class="report-conclusion" id="report-conclusion"></div>
+        <div class="report-sign" id="report-sign"></div>
+        <p class="report-attach" id="report-attach"></p>
+      </div>
+
+      <div class="results-head">
+        <div class="results-head__top">
+          <p class="results-count" id="results-count" role="status" aria-live="polite"></p>
+          <div class="results-actions">
+            <button type="button" class="btn" id="print-btn" disabled>打印</button>
+            <button type="button" class="btn" id="export-btn" disabled>导出 CSV</button>
+            <button type="button" class="btn" id="export-report-btn" disabled>导出报告表</button>
+            <button type="button" class="btn btn--ghost" id="edit-btn">修改条件</button>
+          </div>
+        </div>
+
+        <div class="results-controls">
+          <div class="control-group">
+            <span class="control-label" id="filter-label">筛选</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="filter-label">
+              <input type="radio" name="filter" id="filter-all" value="all" checked>
+              <label for="filter-all">全部</label>
+              <input type="radio" name="filter" id="filter-handover" value="handover">
+              <label for="filter-handover">仅交接试验</label>
+              <input type="radio" name="filter" id="filter-preventive" value="preventive">
+              <label for="filter-preventive">仅预防性试验</label>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label" id="group-label">分组</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="group-label">
+              <input type="radio" name="group" id="group-type" value="type" checked>
+              <label for="group-type">按试验类别</label>
+              <input type="radio" name="group" id="group-subsystem" value="subsystem">
+              <label for="group-subsystem">按设备子系统</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 附页标题（仅打印时可见）：报告表之后的试验项目条文摘要 -->
+      <div class="print-only report-attach-title" id="report-attach-title">
+        <p class="report-attach-title__text">附页　试验项目条文摘要（试验方法 / 判断标准 / 依据条款）</p>
+      </div>
+
+      <div id="results-body">
+        <div class="state">
+          <p class="state__title">正在加载数据…</p>
+        </div>
+      </div>
+
+      <!-- 打印页脚（仅打印时可见） -->
+      <div class="print-only print-foot" id="print-foot"></div>
+    </section>
+
+    </div>
+
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div class="footer-line footer-meta">
+      <span>作者 <strong data-meta="author">—</strong></span>
+      <span>数据版本 <strong data-meta="version">—</strong></span>
+      <span>数据更新日期 <strong data-meta="updated">—</strong></span>
+      <span>依据标准 GB 50150-2016 · DL/T 596-2021　｜　报告格式 DL/T 5293-2013 · SH/T 3543-2017 附录E</span>
+    </div>
+    <p class="footer-line">内容仅供参考，以标准正式文本为准。<a href="about.html">数据来源与免责声明</a></p>
+    <p class="footer-line footer-example" data-example-notice hidden><span data-example-notice-text>当前数据为示例占位，正式条文待依据标准原文核对后录入</span></p>
+  </div>
+</footer>
+
+<div class="toast no-print" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data/options.js"></script>
+<script src="data/tests.js"></script>
+<script src="data/report.js"></script>
+<script src="assets/js/site.js"></script>
+<script src="assets/js/query.js"></script>
+</body>
+</html>
